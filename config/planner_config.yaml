@@ -1,0 +1,99 @@
+# Weekly Planner Configuration
+
+service:
+  name: weekly-planner
+  version: 1.0.0
+  environment: production
+
+api:
+  host: 0.0.0.0
+  port: 8000
+  workers: 4
+  log_level: info
+
+database:
+  host: ${DB_HOST:localhost}
+  port: ${DB_PORT:5432}
+  name: ${DB_NAME:planner}
+  user: ${DB_USER:planner_user}
+  password: ${DB_PASSWORD}
+  pool_size: 10
+  max_overflow: 20
+
+planner:
+  # Pacing Engine
+  smoothing_alpha: 0.7  # Smoothing factor for week-over-week pacing
+  min_weekly_pace_multiplier: 0.5  # Minimum pace as multiple of average
+  max_weekly_pace_multiplier: 2.0  # Maximum pace as multiple of average
+  max_wow_change_pct: 0.4  # Maximum 40% week-over-week change
+  
+  # Risk Engine
+  risk_aversion: 2.0  # Risk aversion parameter ρ
+  downside_threshold_multiplier: 0.8  # p10 must be 80% of expected for "safe"
+  
+  # Scorers
+  exploration_bonus: 1.0  # Bonus parameter β for uncertainty
+  min_uncertainty_threshold: 100.0  # Minimum uncertainty to explore
+  
+  # Budget Splitter
+  default_explore_share: 0.10  # 10% explore by default
+  min_explore_share: 0.05  # Minimum 5% explore
+  max_explore_share: 0.20  # Maximum 20% explore
+  
+  # Allocators
+  max_explore_per_campaign_pct: 0.3  # Max 30% of explore budget per campaign
+  max_risky_budget_pct: 0.5  # Max 50% of explore on risky opportunities
+
+portfolio_constraints:
+  brand_min_share: 0.2  # At least 20% to brand campaigns
+  acquisition_min_share: 0.3  # At least 30% to acquisition
+  max_exploration_share: 0.15  # Max 15% total exploration
+
+google_ads:
+  developer_token: ${GOOGLE_ADS_DEVELOPER_TOKEN}
+  client_id: ${GOOGLE_ADS_CLIENT_ID}
+  client_secret: ${GOOGLE_ADS_CLIENT_SECRET}
+  refresh_token: ${GOOGLE_ADS_REFRESH_TOKEN}
+  customer_id: ${GOOGLE_ADS_CUSTOMER_ID}
+  api_version: v15
+
+logging:
+  version: 1
+  disable_existing_loggers: false
+  formatters:
+    json:
+      class: pythonjsonlogger.jsonlogger.JsonFormatter
+      format: "%(asctime)s %(name)s %(levelname)s %(message)s"
+    standard:
+      format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  handlers:
+    console:
+      class: logging.StreamHandler
+      formatter: standard
+      stream: ext://sys.stdout
+    file:
+      class: logging.handlers.RotatingFileHandler
+      formatter: json
+      filename: logs/planner.log
+      maxBytes: 10485760  # 10MB
+      backupCount: 5
+  root:
+    level: INFO
+    handlers: [console, file]
+  loggers:
+    weekly_planner:
+      level: DEBUG
+    api:
+      level: DEBUG
+    uvicorn:
+      level: INFO
+
+monitoring:
+  enable_metrics: true
+  metrics_port: 9090
+  health_check_interval: 30
+
+scheduling:
+  # Run weekly planner every Monday at 6 AM
+  cron_schedule: "0 6 * * 1"
+  timezone: America/Los_Angeles
